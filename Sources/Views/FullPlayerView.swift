@@ -4,18 +4,25 @@ import AVKit
 struct AirPlayRoutePicker: UIViewRepresentable {
     func makeUIView(context: Context) -> AVRoutePickerView {
         let view = AVRoutePickerView()
-        view.activeTintColor = .systemCyan
+        view.activeTintColor = .systemPink
         view.tintColor = .white
         return view
     }
     func updateUIView(_ uiView: AVRoutePickerView, context: Context) {}
 }
 
+enum PlayerPane: String, CaseIterable, Identifiable {
+    case song = "Song"
+    case lyrics = "Lyrics"
+    case queue = "Up Next"
+    var id: String { rawValue }
+}
+
 struct FullPlayerView: View {
     @Environment(VoxtronaAudioEngine.self) private var audio
     @Environment(PersistenceStore.self) private var store
     @Environment(\.dismiss) private var dismiss
-    @State private var showLyrics = false
+    @State private var pane: PlayerPane = .song
     @State private var showConsole = false
     @State private var isDragging = false
     @State private var dragValue: Double = 0
@@ -24,37 +31,94 @@ struct FullPlayerView: View {
 
     var body: some View {
         ZStack {
-            AmbientBackdrop(palette: audio.palette, intensity: 0.85)
+            AmbientBackdrop(palette: audio.palette, intensity: 0.88)
                 .backgroundExtensionEffect()
 
-            VStack(spacing: 20) {
+            VStack(spacing: 16) {
                 Capsule()
                     .fill(.white.opacity(0.35))
                     .frame(width: 40, height: 5)
-                    .padding(.top, 12)
+                    .padding(.top, 10)
                     .onTapGesture { dismiss() }
 
-                if showLyrics {
-                    SyncedLyricsView()
-                } else {
-                    artworkView
+                // Liquid Glass Pane Switcher (YouTube Music style)
+                GlassEffectContainer(spacing: 6) {
+                    HStack(spacing: 4) {
+                        ForEach(PlayerPane.allCases) { p in
+                            Button {
+                                withAnimation(.spring(response: 0.35, dampingFraction: 0.78)) { pane = p }
+                            } label: {
+                                Text(p.rawValue)
+                                    .font(VoxtronaFont.body(12.5, weight: .semibold))
+                                    .foregroundStyle(.white.opacity(pane == p ? 1 : 0.65))
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 7)
+                            }
+                            .glassEffect(
+                                pane == p
+                                    ? .regular.tint(.white.opacity(0.22)).interactive()
+                                    : .regular.interactive(),
+                                in: .capsule
+                            )
+                            .buttonStyle(.plain)
+                        }
+                    }
                 }
 
+                Group {
+                    switch pane {
+                    case .song: artworkView
+                    case .lyrics: SyncedLyricsView()
+                    case .queue: queuePane
+                    }
+                }
+                .frame(maxHeight: 340)
+
                 trackHeader
+
+                // Tappable Codec + Spatial Badge Strip
+                HStack(spacing: 8) {
+                    Button { showConsole = true } label: {
+                        FormatBadge(
+                            text: audio.activeStreamLabel,
+                            symbol: audio.isCurrentLossless ? "waveform" : "antenna.radiowaves.left.and.right",
+                            highlighted: audio.isCurrentLossless
+                        )
+                    }
+                    .buttonStyle(.plain)
+
+                    if let spBadge = audio.activeSpatialBadge {
+                        Button { showConsole = true } label: {
+                            FormatBadge(
+                                text: spBadge,
+                                symbol: audio.console.spatialProfile.symbolName,
+                                tint: audio.palette.primary
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    if audio.isUsingRealDSP {
+                        FormatBadge(text: "DSP ON", symbol: "slider.horizontal.3", tint: .green)
+                    }
+
+                    Spacer()
+                }
+
                 scrubberView
                 transportControls
                 utilityGlassBar
 
-                if let err = audio.errorMessage ?? statusToast {
-                    Text(err)
-                        .font(VoxtronaFont.body(12, weight: .medium))
+                if let msg = audio.bufferingMessage ?? audio.errorMessage ?? statusToast {
+                    Text(msg)
+                        .font(VoxtronaFont.body(11.5, weight: .medium))
                         .foregroundStyle(.white.opacity(0.85))
                         .lineLimit(2)
                         .multilineTextAlignment(.center)
                 }
             }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 28)
+            .padding(.horizontal, 22)
+            .padding(.bottom, 24)
         }
         .sheet(isPresented: $showConsole) {
             AudioConsoleSheet()
@@ -74,12 +138,46 @@ struct FullPlayerView: View {
         .scaleEffect(audio.isPlaying ? 1.0 : 0.92)
         .shadow(color: .black.opacity(0.45), radius: 28, y: 18)
         .animation(.spring(response: 0.45, dampingFraction: 0.72), value: audio.isPlaying)
-        .frame(maxHeight: 350)
+    }
+
+    private var queuePane: some View {
+        ScrollView {
+            LazyVStack(spacing: 6) {
+                ForEach(audio.queue) { t in
+                    Button {
+                        audio.play(t, store: store)
+                    } label: {
+                        HStack(spacing: 12) {
+                            AsyncImage(url: t.artworkURL) { img in
+                                img.resizable().scaledToFill()
+                            } placeholder: {
+                                RoundedRectangle(cornerRadius: 8).fill(.white.opacity(0.1))
+                            }
+                            .frame(width: 44, height: 44)
+                            .clipShape(.rect(cornerRadius: 8))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(t.title).font(VoxtronaFont.body(14, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
+                                Text(t.artist).font(VoxtronaFont.body(12)).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
+                            }
+                            Spacer()
+                            if audio.currentTrack?.id == t.id {
+                                EqualizerBarsView(isPlaying: audio.isPlaying, tint: audio.palette.primary)
+                            }
+                        }
+                        .padding(8)
+                        .voxtronaGlassCard(cornerRadius: 14)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.vertical, 6)
+        }
+        .scrollEdgeEffectStyle(.soft, for: .top)
     }
 
     private var trackHeader: some View {
         HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(audio.currentTrack?.title ?? "Nothing Playing")
                     .font(VoxtronaFont.display(22, weight: .bold))
                     .foregroundStyle(.white)
@@ -97,11 +195,10 @@ struct FullPlayerView: View {
                     Image(systemName: store.isFavorite(track) ? "heart.fill" : "heart")
                         .font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(store.isFavorite(track) ? .pink : .white)
-                        .frame(width: 40, height: 40)
+                        .frame(width: 42, height: 42)
                 }
                 .glassEffect(.regular.interactive(), in: .circle)
             }
-            FormatBadge(text: audio.activeStreamLabel)
         }
     }
 
@@ -123,6 +220,12 @@ struct FullPlayerView: View {
             HStack {
                 Text(format(current))
                 Spacer()
+                if !audio.activeSourceName.isEmpty {
+                    Text(audio.activeSourceName)
+                        .font(VoxtronaFont.body(10.5))
+                        .foregroundStyle(.white.opacity(0.5))
+                }
+                Spacer()
                 Text("-" + format(max(0, maxD - current)))
             }
             .font(VoxtronaFont.body(11, weight: .medium))
@@ -132,8 +235,8 @@ struct FullPlayerView: View {
     }
 
     private var transportControls: some View {
-        GlassEffectContainer(spacing: 16) {
-            HStack(spacing: 18) {
+        GlassEffectContainer(spacing: 14) {
+            HStack(spacing: 16) {
                 Button { audio.isShuffled.toggle() } label: {
                     Image(systemName: "shuffle")
                         .font(.system(size: 18, weight: .semibold))
@@ -151,14 +254,14 @@ struct FullPlayerView: View {
 
                 Button { audio.togglePlayPause() } label: {
                     if audio.isBuffering {
-                        ProgressView().tint(.white).frame(width: 74, height: 74)
+                        ProgressView().tint(.white).frame(width: 72, height: 72)
                     } else {
                         Image(systemName: audio.isPlaying ? "pause.fill" : "play.fill")
                             .font(.system(size: 30, weight: .bold))
-                            .frame(width: 74, height: 74)
+                            .frame(width: 72, height: 72)
                     }
                 }
-                .glassEffect(.regular.tint(audio.palette.primary.opacity(0.35)).interactive(), in: .circle)
+                .glassEffect(.regular.tint(audio.palette.primary.opacity(0.42)).interactive(), in: .circle)
 
                 Button { audio.next() } label: {
                     Image(systemName: "forward.fill")
@@ -180,23 +283,25 @@ struct FullPlayerView: View {
     }
 
     private var utilityGlassBar: some View {
-        GlassEffectContainer(spacing: 12) {
+        GlassEffectContainer(spacing: 10) {
             HStack(spacing: 10) {
-                Button { withAnimation(.spring) { showLyrics.toggle() } } label: {
+                Button {
+                    withAnimation(.spring) { pane = (pane == .lyrics ? .song : .lyrics) }
+                } label: {
                     Label("Lyrics", systemImage: "quote.bubble")
                         .font(VoxtronaFont.body(13, weight: .semibold))
                         .padding(.horizontal, 12)
                         .padding(.vertical, 10)
                 }
-                .glassEffect(showLyrics ? .regular.tint(audio.palette.primary.opacity(0.35)).interactive() : .regular.interactive(), in: .capsule)
+                .glassEffect(pane == .lyrics ? .regular.tint(audio.palette.primary.opacity(0.35)).interactive() : .regular.interactive(), in: .capsule)
 
                 Button { showConsole = true } label: {
-                    Label("Console", systemImage: "slider.vertical.3")
+                    Label("Spatial / EQ", systemImage: "airpodspro")
                         .font(VoxtronaFont.body(13, weight: .semibold))
                         .padding(.horizontal, 12)
                         .padding(.vertical, 10)
                 }
-                .glassEffect(.regular.interactive(), in: .capsule)
+                .glassEffect(audio.console.spatialProfile != .off ? .regular.tint(audio.palette.primary.opacity(0.35)).interactive() : .regular.interactive(), in: .capsule)
 
                 if let track = audio.currentTrack, !track.isLocal {
                     Button {
@@ -225,11 +330,16 @@ struct FullPlayerView: View {
         guard !isDownloading, store.isDownloaded(track.id) == nil else { return }
         isDownloading = true
         do {
-            let item = try await DownloadManager.shared.downloadTrack(track, quality: store.streamingQuality)
+            let item = try await DownloadManager.shared.downloadTrack(
+                track,
+                quality: store.streamingQuality,
+                addonURL: store.losslessAddonURL,
+                addonToken: store.losslessAddonToken
+            )
             store.registerDownload(item)
-            statusToast = "Saved offline for DSP playback."
+            statusToast = "Tersimpan offline (\(item.track.formatLabel ?? "Audio"))."
         } catch {
-            statusToast = "Download failed: \(error.localizedDescription)"
+            statusToast = "Download gagal: \(error.localizedDescription)"
         }
         isDownloading = false
     }
@@ -266,7 +376,7 @@ struct SyncedLyricsView: View {
                             .foregroundStyle(.white.opacity(0.45))
                             .padding(.top, 12)
                     }
-                    .padding(.vertical, 24)
+                    .padding(.vertical, 20)
                     .onChange(of: active) { _, idx in
                         if idx < lyrics.lines.count {
                             withAnimation(.easeInOut(duration: 0.35)) {
@@ -275,14 +385,13 @@ struct SyncedLyricsView: View {
                         }
                     }
                 } else {
-                    Text("Lyrics unavailable")
-                        .font(VoxtronaFont.body(16))
+                    Text("Lirik belum tersedia untuk lagu ini")
+                        .font(VoxtronaFont.body(15))
                         .foregroundStyle(.white.opacity(0.6))
                         .padding(.top, 80)
                 }
             }
             .scrollEdgeEffectStyle(.soft, for: .top)
         }
-        .frame(maxHeight: 350)
     }
 }

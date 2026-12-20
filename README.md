@@ -1,25 +1,28 @@
-# Voxtrona Music iOS (SwiftUI + Liquid Glass)
+# Voxtrona Music (YT Music Liquid Glass v2 · iOS 26/27)
 
-Native iOS 26+ SwiftUI port of **Voxtrona Music v5.2.7058** (`com.voxtrona.music`).
+Port & redesign YouTube Music bergaya **Liquid Glass** untuk iOS 26+ (iOS 27 ready), dengan dukungan **Spatial Audio DSP (`AVAudioEngine`)**, **Lossless Addon Resolver (FLAC/ALAC/WAV) + Dolby OptiView**, dan fallback otomatis ke YouTube Music AAC.
 
-## Build unsigned `.ipa` via GitHub Actions
-1. Extract this archive into the root of an empty GitHub repository so `.github/workflows/build-ipa.yml`, `project.yml`, `Info.plist`, `Sources/`, and `Resources/` sit at the top level.
-2. Push via `git` or GitHub Desktop (the GitHub web uploader skips hidden `.github/` directories).
-3. Open **Actions → Build Unsigned IPA → Run workflow**.
-4. Download the `VoxtronaMusic-iOS-IPA` artifact containing `VoxtronaMusic-5.2.7058-unsigned.ipa` and sign/sideload with your signing tool.
+## Yang Diperbaiki & Ditambahkan di v2
+1. **Koneksi YouTube Music (`InnerTubeClient.swift`)**:
+   - Auto-fetch `visitorData` dari `music.youtube.com/sw.js_data` + header `X-Goog-Visitor-Id` & `X-Goog-Api-Format-Version: 1`
+   - Perhitungan otomatis `Authorization: SAPISIDHASH` (CryptoKit SHA-1) saat cookie diset
+   - Parser lengkap untuk `musicTwoRowItemRenderer`, `musicResponsiveListItemRenderer`, `musicCardShelfRenderer`, `playlistPanelVideoRenderer`, dan chip mood/genre
+   - Error banner jelas + tombol **Test Connection** di Settings
+2. **Desain Liquid Glass ala YouTube Music iOS**:
+   - Menghilangkan pil kosong di atas tab bar via `.tabViewBottomAccessory(isEnabled: audio.currentTrack != nil)`
+   - Header `Music`, chip mood/genre, Quick Picks, carousel album/playlist/artist + halaman `CollectionDetailView`
+   - `FullPlayerView` dengan switcher kaca **Song / Lyrics / Up Next** + badge format & Spatial interaktif
+3. **Lossless Streaming + Audio Quality**:
+   - Pilihan kualitas: `Medium (128 kbps AAC)`, `Lossless with Dolby OptiView`, `High (YT Premium 256 kbps AAC)`, `Auto`, `Low`
+   - `LosslessAddonService` untuk menarik stream FLAC/ALAC/WAV dari server addon milikmu sendiri (HTTPS maupun HTTP LAN), dengan fallback otomatis ke AAC YouTube Music & badge codec jujur
+4. **Spatial Audio DSP Aktif Saat Streaming**:
+   - 7 profil: `Dolby Atmos`, `Dolby Resonance`, `DIRAC LIVE`, `dts:X Ultra`, `Meridian`, `THX`, `Personal HRTF` (slider lebar kepala)
+   - `StreamCacheManager` auto-buffer lagu ke cache lokal sementara agar `AVAudioEngine` (10-band EQ + voicing + early-reflection binaural delay + virtual room reverb + DynamicsProcessor limiter anti-distorsi bass) berjalan langsung saat streaming
+5. **Fix Build**:
+   - `nonisolated static var downloadsDirectory` & `streamCacheDirectory` di `PersistenceStore`
+   - `NSAllowsLocalNetworking: true` di `Info.plist`
 
-## Included from APK
-- `AppIcon` + 7 alternate icons (`IconClassic`, `IconClear`, `IconCyan`, `IconEmber`, `IconMidnight`, `IconSilver`, `IconViolet`) as opaque 1024×1024 RGB PNGs.
-- `voxtrona_logo`, `landing_hero`, and 10 collab pack covers (`collab_cover_*.jpg`).
-- Fonts: `Inter` (`Inter-Regular/Medium/SemiBold/Bold`) and `Poppins` (`FzPoppins-Regular/Medium/Bold`).
-- Lottie JSON references under `Resources/Animations/`.
-- YouTube JS challenge solver (`Resources/nsigsolver/`) + `po_token.html`.
-
-## Technical Notes & `// FILL:` Hooks
-- **iOS 26 SDK Required:** Uses native Liquid Glass APIs (`.glassEffect`, `GlassEffectContainer`, `.tabViewBottomAccessory`, `.tabBarMinimizeBehavior(.onScrollDown)`, `Tab(role: .search)`, `.backgroundExtensionEffect()`, `.scrollEdgeEffectStyle(.soft, for: .top)`, `.buttonStyle(.glass)`).
-- **Audio DSP:** Downloaded & local files run through `AVAudioEngine` (10-band EQ, Warmth shelf, Reverb, Speed/Pitch). Remote HTTPS/HLS streams play via `AVPlayer` (iOS does not expose raw PCM taps on compressed remote `AVPlayer` items). Synthesized Ambient Soundscapes (Rain, Vinyl, Wind) run on a separate `AVAudioEngine` and work with both local and remote playback.
-- **`// FILL:` markers:**
-  - `InnerTubeClient.swift`: Optional YouTube Music account cookie / `SAPISIDHASH` header for personal library sync.
-  - `LyricsAndSponsorServices.swift`: KuGou hash lookup & YouTube timedtext fallback (LRCLIB + SimpMusic work directly).
-  - `PlaylistImporterService.swift`: Public Spotify/Apple Music metadata scraping & track matching is implemented; Spotify partner token auth is optional.
-- **Verification:** Not compiled on Xcode in this Linux sandbox; run GitHub Actions to verify against your exact Xcode 26 SDK image.
+## Cara Build Unsigned IPA via GitHub Actions
+1. Ekstrak ZIP ini lalu push seluruh isinya ke repository GitHub (timpa file lama di branch `main`).
+2. Jalankan workflow **Build Unsigned IPA** di tab **Actions** (otomatis jalan pada `push` ke `main` atau manual via `workflow_dispatch`).
+3. Download artifact `VoxtronaMusic-iOS-v2-IPA`, ekstrak `.zip`-nya sekali untuk mengambil `VoxtronaMusic-LiquidGlass-v2-unsigned.ipa`, lalu sign & install lewat **KSign**.

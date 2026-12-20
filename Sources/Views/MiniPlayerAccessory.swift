@@ -7,7 +7,7 @@ struct MiniPlayerAccessory: View {
     let onTap: () -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 11) {
             HStack(spacing: 10) {
                 AsyncImage(url: track.artworkURL) { img in
                     img.resizable().scaledToFill()
@@ -25,10 +25,21 @@ struct MiniPlayerAccessory: View {
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                     if placement != .inline {
-                        Text(track.artist)
-                            .font(VoxtronaFont.body(12))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                        HStack(spacing: 5) {
+                            Text(track.artist)
+                                .font(VoxtronaFont.body(12))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                            if audio.isCurrentLossless {
+                                Image(systemName: "waveform")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .foregroundStyle(Color(hex: "#FFE082"))
+                            } else if audio.console.spatialProfile != .off && audio.isUsingRealDSP {
+                                Image(systemName: "airpodspro")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .foregroundStyle(audio.palette.primary)
+                            }
+                        }
                     }
                 }
                 Spacer(minLength: 4)
@@ -36,14 +47,20 @@ struct MiniPlayerAccessory: View {
             .contentShape(Rectangle())
             .onTapGesture(perform: onTap)
 
-            Button {
-                audio.togglePlayPause()
-            } label: {
-                Image(systemName: audio.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 16, weight: .semibold))
+            if audio.isBuffering {
+                ProgressView()
+                    .controlSize(.small)
                     .frame(width: 32, height: 32)
+            } else {
+                Button {
+                    audio.togglePlayPause()
+                } label: {
+                    Image(systemName: audio.isPlaying ? "pause.fill" : "play.fill")
+                        .font(.system(size: 16, weight: .semibold))
+                        .frame(width: 32, height: 32)
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
 
             if placement != .inline {
                 Button {

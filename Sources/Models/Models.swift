@@ -30,20 +30,210 @@ enum RepeatMode: String, Codable, CaseIterable, Sendable {
 
 enum AudioQuality: String, Codable, CaseIterable, Identifiable, Sendable {
     case auto = "Auto"
-    case low = "Low · 48 kbps"
-    case medium = "Medium · 128 kbps"
-    case high = "High · 256 kbps"
-    case lossless = "Lossless · Hi-Res"
+    case low = "Low"
+    case medium = "Medium"
+    case lossless = "Lossless with Dolby OptiView"
+    case high = "High (YT Premium)"
 
     var id: String { rawValue }
 
+    var subtitle: String {
+        switch self {
+        case .auto: return "Adaptive HLS / kualitas terbaik"
+        case .low: return "48 kbps AAC · hemat kuota"
+        case .medium: return "128 kbps AAC"
+        case .lossless: return "Addon FLAC/ALAC + OptiView DSP, fallback YT"
+        case .high: return "256 kbps AAC (butuh cookie YT Premium)"
+        }
+    }
+
+    var shortBadge: String {
+        switch self {
+        case .auto: return "AUTO"
+        case .low: return "48K"
+        case .medium: return "128K"
+        case .lossless: return "LOSSLESS"
+        case .high: return "256K"
+        }
+    }
+
     var maxBitrateKbps: Int {
         switch self {
-        case .auto: return 256
+        case .auto: return 320
         case .low: return 64
-        case .medium: return 140
+        case .medium: return 145
         case .high: return 320
-        case .lossless: return 2500
+        case .lossless: return 4000
+        }
+    }
+}
+
+enum SpatialAudioProfile: String, Codable, CaseIterable, Identifiable, Sendable {
+    case off = "Off"
+    case dolbyAtmos = "Dolby Atmos"
+    case dolbyResonance = "Dolby Resonance"
+    case diracLive = "DIRAC LIVE"
+    case dtsX = "dts:X Ultra"
+    case meridian = "Meridian"
+    case thx = "THX"
+    case hrtf = "Personal HRTF"
+
+    var id: String { rawValue }
+
+    var subtitle: String {
+        switch self {
+        case .off: return "Stereo langsung tanpa pemrosesan ruang"
+        case .dolbyAtmos: return "Panggung lebar, airy, high terangkat"
+        case .dolbyResonance: return "Ruang virtual 7.1.2, bass tetap terkendali"
+        case .diracLive: return "Flat & terkoreksi untuk referensi studio"
+        case .dtsX: return "Skala bioskop 7.1.2 & impact low-end"
+        case .meridian: return "Hangat, dekat, intim tanpa halo berlebih"
+        case .thx: return "Dinamika presisi & transient punchy"
+        case .hrtf: return "Binaural delay adaptif sesuai lebar kepala"
+        }
+    }
+
+    var badgeText: String? {
+        switch self {
+        case .off: return nil
+        case .dolbyAtmos: return "ATMOS"
+        case .dolbyResonance: return "RESONANCE"
+        case .diracLive: return "DIRAC"
+        case .dtsX: return "DTS:X"
+        case .meridian: return "MERIDIAN"
+        case .thx: return "THX"
+        case .hrtf: return "HRTF"
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .off: return "speaker.wave.2"
+        case .dolbyAtmos: return "dot.radiowaves.left.and.right"
+        case .dolbyResonance: return "hifispeaker.2.fill"
+        case .diracLive: return "waveform.path.ecg"
+        case .dtsX: return "cube.transparent.fill"
+        case .meridian: return "dial.medium.fill"
+        case .thx: return "bolt.horizontal.circle.fill"
+        case .hrtf: return "airpodspro"
+        }
+    }
+
+    // Bass-safe voicing + headroom rules so no profile distorts past mid volume
+    var lowGainDb: Float {
+        switch self {
+        case .off: return 0
+        case .dolbyAtmos: return 1.2
+        case .dolbyResonance: return 2.8
+        case .diracLive: return 0.4
+        case .dtsX: return 3.2
+        case .meridian: return 1.8
+        case .thx: return 2.0
+        case .hrtf: return 1.0
+        }
+    }
+
+    var midGainDb: Float {
+        switch self {
+        case .off: return 0
+        case .dolbyAtmos: return -0.8
+        case .dolbyResonance: return -1.2
+        case .diracLive: return 0.0
+        case .dtsX: return -1.5
+        case .meridian: return 1.1
+        case .thx: return 0.3
+        case .hrtf: return -0.5
+        }
+    }
+
+    var presenceGainDb: Float {
+        switch self {
+        case .off: return 0
+        case .dolbyAtmos: return 1.8
+        case .dolbyResonance: return 1.4
+        case .diracLive: return 0.6
+        case .dtsX: return 1.6
+        case .meridian: return 0.4
+        case .thx: return 1.5
+        case .hrtf: return 2.0
+        }
+    }
+
+    var airGainDb: Float {
+        switch self {
+        case .off: return 0
+        case .dolbyAtmos: return 3.0
+        case .dolbyResonance: return 2.2
+        case .diracLive: return 0.8
+        case .dtsX: return 2.4
+        case .meridian: return -0.6
+        case .thx: return 1.8
+        case .hrtf: return 2.6
+        }
+    }
+
+    var autoHeadroomDb: Float {
+        switch self {
+        case .off: return 0.0
+        case .dolbyAtmos: return -2.5
+        case .dolbyResonance: return -3.2
+        case .diracLive: return -1.2
+        case .dtsX: return -3.8
+        case .meridian: return -1.8
+        case .thx: return -2.6
+        case .hrtf: return -2.4
+        }
+    }
+
+    var roomWetDry: Float {
+        switch self {
+        case .off: return 0
+        case .dolbyAtmos: return 16
+        case .dolbyResonance: return 24
+        case .diracLive: return 5
+        case .dtsX: return 28
+        case .meridian: return 7
+        case .thx: return 13
+        case .hrtf: return 19
+        }
+    }
+
+    var delayTimeMs: Double {
+        switch self {
+        case .off: return 0
+        case .dolbyAtmos: return 16.0
+        case .dolbyResonance: return 21.0
+        case .diracLive: return 4.0
+        case .dtsX: return 24.0
+        case .meridian: return 7.0
+        case .thx: return 12.0
+        case .hrtf: return 15.0
+        }
+    }
+
+    var delayMix: Float {
+        switch self {
+        case .off: return 0
+        case .dolbyAtmos: return 14
+        case .dolbyResonance: return 18
+        case .diracLive: return 4
+        case .dtsX: return 20
+        case .meridian: return 6
+        case .thx: return 11
+        case .hrtf: return 17
+        }
+    }
+
+    var delayLowPassHz: Float {
+        switch self {
+        case .off: return 6000
+        case .dolbyAtmos: return 9000
+        case .dolbyResonance: return 6800
+        case .diracLive: return 10000
+        case .dtsX: return 5800
+        case .meridian: return 4800
+        case .thx: return 7500
+        case .hrtf: return 8200
         }
     }
 }
@@ -74,6 +264,23 @@ enum SearchFilter: String, CaseIterable, Identifiable, Sendable {
         case .playlists: return "EgWKAQIoAWoKEAkQBRAKEAMQBA%3D%3D"
         }
     }
+}
+
+struct ChipFilter: Identifiable, Hashable, Sendable {
+    let id: String
+    var title: String
+    var params: String? = nil
+    var fallbackQuery: String? = nil
+
+    static let defaults: [ChipFilter] = [
+        ChipFilter(id: "all", title: "All"),
+        ChipFilter(id: "indonesia", title: "Indonesia Hits", fallbackQuery: "Top Hits Indonesia 2026"),
+        ChipFilter(id: "energize", title: "Energize", fallbackQuery: "Energize workout music"),
+        ChipFilter(id: "relax", title: "Relax", fallbackQuery: "Chill relax acoustic playlist"),
+        ChipFilter(id: "focus", title: "Focus", fallbackQuery: "Focus lo-fi instrumental"),
+        ChipFilter(id: "workout", title: "Workout", fallbackQuery: "Workout gym hits"),
+        ChipFilter(id: "party", title: "Party", fallbackQuery: "Party dance hits")
+    ]
 }
 
 struct Track: Identifiable, Hashable, Codable, Sendable {
@@ -138,6 +345,14 @@ struct Playlist: Identifiable, Hashable, Codable, Sendable {
     }
 }
 
+struct CollectionRoute: Identifiable, Hashable, Sendable {
+    var id: String { browseId }
+    let browseId: String
+    let title: String
+    let subtitle: String
+    let artworkURL: URL?
+}
+
 struct HomeShelf: Identifiable, Hashable, Sendable {
     let id: String
     var title: String
@@ -174,7 +389,9 @@ enum ShelfItem: Identifiable, Hashable, Sendable {
         case .track(let t): return t.artist
         case .album(let a): return a.year.map { "\(a.artist) · \($0)" } ?? a.artist
         case .artist(let ar): return ar.subscribers ?? "Artist"
-        case .playlist(let p): return p.description.isEmpty ? "\(p.tracks.count) songs" : p.description
+        case .playlist(let p):
+            if !p.description.isEmpty { return p.description }
+            return p.tracks.isEmpty ? "Playlist" : "\(p.tracks.count) songs"
         }
     }
 
@@ -186,13 +403,18 @@ enum ShelfItem: Identifiable, Hashable, Sendable {
         case .playlist(let p): return p.artworkURL
         }
     }
-}
 
-struct SearchBundle: Sendable {
-    var songs: [Track] = []
-    var albums: [AlbumRef] = []
-    var artists: [ArtistRef] = []
-    var playlists: [Playlist] = []
+    var collectionRoute: CollectionRoute? {
+        switch self {
+        case .track: return nil
+        case .album(let a):
+            return CollectionRoute(browseId: a.id, title: a.title, subtitle: subtitle, artworkURL: a.artworkURL)
+        case .playlist(let p):
+            return CollectionRoute(browseId: p.id, title: p.name, subtitle: subtitle, artworkURL: p.artworkURL)
+        case .artist(let ar):
+            return CollectionRoute(browseId: ar.id, title: ar.name, subtitle: subtitle, artworkURL: ar.artworkURL)
+        }
+    }
 }
 
 struct LyricsLine: Identifiable, Hashable, Codable, Sendable {
@@ -221,6 +443,10 @@ struct StreamInfo: Sendable {
     let bitrate: Int
     let label: String
     let isHLS: Bool
+    var isLossless: Bool = false
+    var sourceName: String = "YouTube Music"
+    var codecLabel: String = "AAC"
+    var fileExtension: String = "m4a"
 }
 
 enum EqualizerPreset: String, Codable, CaseIterable, Identifiable, Sendable {
@@ -270,6 +496,10 @@ enum CrossfadeMode: String, Codable, CaseIterable, Identifiable, Sendable {
 }
 
 struct AudioConsoleState: Codable, Equatable, Sendable {
+    var spatialProfile: SpatialAudioProfile = .off
+    var optiViewEnabled: Bool = false
+    var hrtfHeadWidthMm: Float = 155.0
+    var autoBufferForDSP: Bool = true
     var eqEnabled: Bool = false
     var preset: EqualizerPreset = .normal
     var bandGains: [Float] = EqualizerPreset.normal.gains
@@ -286,6 +516,16 @@ struct AudioConsoleState: Codable, Equatable, Sendable {
     var crossfadeSeconds: Double = 4.0
     var skipSilence: Bool = false
     var volumeNormalization: Bool = true
+
+    var needsDSP: Bool {
+        spatialProfile != .off ||
+        optiViewEnabled ||
+        eqEnabled ||
+        reverbSpace != .off ||
+        abs(warmth) > 0.01 ||
+        abs(pitchSemitones) > 0.01 ||
+        abs(speed - 1.0) > 0.01
+    }
 }
 
 struct CollabPack: Identifiable, Hashable, Sendable {
@@ -298,7 +538,7 @@ struct CollabPack: Identifiable, Hashable, Sendable {
     let backgroundHex: String
 
     static let all: [CollabPack] = [
-        CollabPack(id: "vanilla", name: "Voxtrona", subtitle: "Obsidian & Cyan", assetName: "collab_cover_vanilla", primaryHex: "#3FC8FE", secondaryHex: "#6D5EF5", backgroundHex: "#08090D"),
+        CollabPack(id: "vanilla", name: "YT Glass", subtitle: "Obsidian & Crimson", assetName: "collab_cover_vanilla", primaryHex: "#FF3B5C", secondaryHex: "#6D5EF5", backgroundHex: "#08080A"),
         CollabPack(id: "cyberpunk", name: "Night City", subtitle: "Neon Yellow & Magenta", assetName: "collab_cover_cyberpunk", primaryHex: "#FCEE0A", secondaryHex: "#FF0055", backgroundHex: "#0A0812"),
         CollabPack(id: "tron", name: "Grid", subtitle: "Electric Cyan & Amber", assetName: "collab_cover_tron", primaryHex: "#00E5FF", secondaryHex: "#FF6D00", backgroundHex: "#03090E"),
         CollabPack(id: "bleach", name: "Soul", subtitle: "Teal & Ember", assetName: "collab_cover_bleach", primaryHex: "#00D1B2", secondaryHex: "#FF8C42", backgroundHex: "#070B0E"),
@@ -333,7 +573,7 @@ enum AppIconVariant: String, CaseIterable, Identifiable, Sendable {
 
     var previewColors: [Color] {
         switch self {
-        case .primary: return [Color(hex: "#1A1A1D"), Color(hex: "#3FC8FE")]
+        case .primary: return [Color(hex: "#1A1A1D"), Color(hex: "#FF3B5C")]
         case .classic: return [Color(hex: "#0A0A0C"), Color(hex: "#FFFFFF")]
         case .clear: return [Color(hex: "#333A48"), Color(hex: "#D9E4F5")]
         case .cyan: return [Color(hex: "#042636"), Color(hex: "#00E5FF")]

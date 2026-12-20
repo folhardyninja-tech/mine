@@ -60,7 +60,7 @@
     <key>NSCameraUsageDescription</key>
     <string>Voxtrona Music uses the front camera for optional HRTF head fit scanning and 3D head tracking.</string>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>Voxtrona Music discovers local audio outputs and Listen Together peers on your network.</string>
+    <string>Voxtrona Music connects to local lossless audio servers and AirPlay devices on your network.</string>
     <key>NSPhotoLibraryUsageDescription</key>
     <string>Choose a custom cover image for your playlists.</string>
     <key>NSUserNotificationsUsageDescription</key>
@@ -76,6 +76,8 @@
         <key>NSAllowsArbitraryLoads</key>
         <false/>
         <key>NSAllowsArbitraryLoadsForMedia</key>
+        <true/>
+        <key>NSAllowsLocalNetworking</key>
         <true/>
     </dict>
     <key>UISupportedInterfaceOrientations</key>

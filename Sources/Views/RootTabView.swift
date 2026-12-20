@@ -25,7 +25,7 @@ struct RootTabView: View {
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
-        .tabViewBottomAccessory {
+        .tabViewBottomAccessory(isEnabled: audio.currentTrack != nil) {
             if let track = audio.currentTrack {
                 MiniPlayerAccessory(track: track) { showFullPlayer = true }
             }
@@ -39,6 +39,7 @@ struct RootTabView: View {
         }
         .onAppear {
             audio.palette = .from(collab: CollabPack.find(store.activeCollabId))
+            audio.attach(store: store)
             Task { await InnerTubeClient.shared.setCookie(store.userCookie) }
         }
     }

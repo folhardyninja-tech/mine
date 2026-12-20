@@ -9,13 +9,25 @@ struct LibraryView: View {
     @State private var showPlaylistImport = false
     @State private var newPlaylistName = ""
     @State private var importLink = ""
-    @State private var importStatus: String?
+    @State private var statusText: String?
+    @State private var isSyncingYT = false
 
     var body: some View {
         List {
             Section("Actions") {
+                if store.hasSignedInCookie {
+                    Button {
+                        Task { await syncLikedMusic() }
+                    } label: {
+                        HStack {
+                            Label("Sync YT Music Liked Songs", systemImage: "arrow.triangle.2.circlepath")
+                            Spacer()
+                            if isSyncingYT { ProgressView().controlSize(.small) }
+                        }
+                    }
+                }
                 Button { showImporter = true } label: {
-                    Label("Import Audio File (Local DSP)", systemImage: "folder.badge.plus")
+                    Label("Import Audio File (FLAC / ALAC / WAV / M4A)", systemImage: "folder.badge.plus")
                 }
                 Button { showNewPlaylist = true } label: {
                     Label("New Playlist", systemImage: "plus.rectangle.on.rectangle")
@@ -25,9 +37,9 @@ struct LibraryView: View {
                 }
             }
 
-            if let importStatus {
+            if let statusText {
                 Section {
-                    Text(importStatus).font(.footnote).foregroundStyle(.secondary)
+                    Text(statusText).font(.footnote).foregroundStyle(.secondary)
                 }
             }
 
@@ -51,15 +63,21 @@ struct LibraryView: View {
             }
 
             if !store.downloads.isEmpty {
-                Section("Downloaded Offline (\(store.downloads.count))") {
+                Section("Offline & Local Hi-Res (\(store.downloads.count))") {
                     ForEach(store.downloads) { item in
                         Button {
                             audio.play(item.track, store: store)
                         } label: {
-                            VStack(alignment: .leading) {
-                                Text(item.track.title).font(VoxtronaFont.body(15, weight: .semibold)).lineLimit(1)
-                                Text("\(item.track.artist) · \(ByteCountFormatter.string(fromByteCount: item.bytesTotal, countStyle: .file))")
-                                    .font(VoxtronaFont.body(12)).foregroundStyle(.secondary).lineLimit(1)
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(item.track.title).font(VoxtronaFont.body(15, weight: .semibold)).lineLimit(1)
+                                    Text("\(item.track.artist) · \(ByteCountFormatter.string(fromByteCount: item.bytesTotal, countStyle: .file))")
+                                        .font(VoxtronaFont.body(12)).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                                Spacer()
+                                if let fmt = item.track.formatLabel {
+                                    FormatBadge(text: fmt, symbol: nil, highlighted: fmt.contains("FLAC") || fmt.contains("ALAC") || fmt.contains("LOSSLESS"))
+                                }
                             }
                         }
                         .swipeActions {
@@ -127,13 +145,15 @@ struct LibraryView: View {
             let dst = PersistenceStore.downloadsDirectory.appendingPathComponent(url.lastPathComponent)
             try? FileManager.default.removeItem(at: dst)
             try? FileManager.default.copyItem(at: url, to: dst)
+            let ext = url.pathExtension.uppercased()
             let track = Track(
                 id: UUID().uuidString,
                 title: url.deletingPathExtension().lastPathComponent,
-                artist: "On Device",
+                artist: "Local Audio",
                 duration: 0,
                 isLocal: true,
-                localFileName: url.lastPathComponent
+                localFileName: url.lastPathComponent,
+                formatLabel: ext.isEmpty ? "LOCAL" : ext
             )
             let item = DownloadItem(
                 id: track.id,
@@ -160,18 +180,36 @@ struct LibraryView: View {
                 let raw = importLink
                 importLink = ""
                 Task {
-                    importStatus = "Importing playlist..."
+                    statusText = "Importing playlist..."
                     do {
                         let pl = try await PlaylistImporterService.shared.importFromURL(raw)
                         store.playlists.insert(pl, at: 0)
                         store.save()
-                        importStatus = "Imported \(pl.name) (\(pl.tracks.count) tracks matched)."
+                        statusText = "Imported \(pl.name) (\(pl.tracks.count) tracks matched)."
                     } catch {
-                        importStatus = "Import failed: \(error.localizedDescription)"
+                        statusText = "Import failed: \(error.localizedDescription)"
                     }
                 }
             }
             Button("Cancel", role: .cancel) {}
         }
+    }
+
+    private func syncLikedMusic() async {
+        isSyncingYT = true
+        statusText = "Menyinkronkan Liked Songs..."
+        do {
+            let liked = try await InnerTubeClient.shared.fetchLikedLibrary()
+            var added = 0
+            for t in liked.reversed() where !store.isFavorite(t) {
+                store.favorites.insert(t, at: 0)
+                added += 1
+            }
+            store.save()
+            statusText = "Sinkronisasi selesai: \(liked.count) lagu ditemukan (\(added) baru)."
+        } catch {
+            statusText = "Gagal sinkron: \(error.localizedDescription)"
+        }
+        isSyncingYT = false
     }
 }

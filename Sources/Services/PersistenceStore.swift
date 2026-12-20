@@ -10,32 +10,38 @@ final class PersistenceStore {
     var searchHistory: [String] = []
     var downloads: [DownloadItem] = []
     var stats: ListeningStats = ListeningStats()
-    var streamingQuality: AudioQuality = .auto
+    var streamingQuality: AudioQuality = .lossless
     var sponsorBlockEnabled: Bool = true
     var activeCollabId: String = "vanilla"
     var selectedIcon: AppIconVariant = .primary
     var lyricsOffsetSeconds: Double = 0.0
     var primaryLyricsProvider: LyricsProvider = .lrclib
     var userCookie: String = ""
+    var losslessAddonURL: String = ""
+    var losslessAddonToken: String = ""
+    var savedConsole: AudioConsoleState = AudioConsoleState()
 
     private let storeURL: URL
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
 
     struct Snapshot: Codable {
-        var favorites: [Track]
-        var playlists: [Playlist]
-        var history: [Track]
-        var searchHistory: [String]
-        var downloads: [DownloadItem]
-        var stats: ListeningStats
-        var streamingQuality: AudioQuality
-        var sponsorBlockEnabled: Bool
-        var activeCollabId: String
-        var selectedIconRaw: String
-        var lyricsOffsetSeconds: Double
-        var primaryLyricsProvider: LyricsProvider
-        var userCookie: String
+        var favorites: [Track]?
+        var playlists: [Playlist]?
+        var history: [Track]?
+        var searchHistory: [String]?
+        var downloads: [DownloadItem]?
+        var stats: ListeningStats?
+        var streamingQuality: AudioQuality?
+        var sponsorBlockEnabled: Bool?
+        var activeCollabId: String?
+        var selectedIconRaw: String?
+        var lyricsOffsetSeconds: Double?
+        var primaryLyricsProvider: LyricsProvider?
+        var userCookie: String?
+        var losslessAddonURL: String?
+        var losslessAddonToken: String?
+        var savedConsole: AudioConsoleState?
     }
 
     init() {
@@ -53,24 +59,34 @@ final class PersistenceStore {
         return dir
     }
 
+    nonisolated static var streamCacheDirectory: URL {
+        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("VoxtronaStreamCache", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
     func load() {
         guard let data = try? Data(contentsOf: storeURL),
               let snap = try? decoder.decode(Snapshot.self, from: data) else {
             return
         }
-        favorites = snap.favorites
-        playlists = snap.playlists
-        history = snap.history
-        searchHistory = snap.searchHistory
-        downloads = snap.downloads
-        stats = snap.stats
-        streamingQuality = snap.streamingQuality
-        sponsorBlockEnabled = snap.sponsorBlockEnabled
-        activeCollabId = snap.activeCollabId
-        selectedIcon = AppIconVariant(rawValue: snap.selectedIconRaw) ?? .primary
-        lyricsOffsetSeconds = snap.lyricsOffsetSeconds
-        primaryLyricsProvider = snap.primaryLyricsProvider
-        userCookie = snap.userCookie
+        favorites = snap.favorites ?? []
+        playlists = snap.playlists ?? []
+        history = snap.history ?? []
+        searchHistory = snap.searchHistory ?? []
+        downloads = snap.downloads ?? []
+        stats = snap.stats ?? ListeningStats()
+        streamingQuality = snap.streamingQuality ?? .high
+        sponsorBlockEnabled = snap.sponsorBlockEnabled ?? true
+        activeCollabId = snap.activeCollabId ?? "vanilla"
+        selectedIcon = AppIconVariant(rawValue: snap.selectedIconRaw ?? "") ?? .primary
+        lyricsOffsetSeconds = snap.lyricsOffsetSeconds ?? 0.0
+        primaryLyricsProvider = snap.primaryLyricsProvider ?? .lrclib
+        userCookie = snap.userCookie ?? ""
+        losslessAddonURL = snap.losslessAddonURL ?? ""
+        losslessAddonToken = snap.losslessAddonToken ?? ""
+        savedConsole = snap.savedConsole ?? AudioConsoleState()
     }
 
     func save() {
@@ -87,11 +103,22 @@ final class PersistenceStore {
             selectedIconRaw: selectedIcon.rawValue,
             lyricsOffsetSeconds: lyricsOffsetSeconds,
             primaryLyricsProvider: primaryLyricsProvider,
-            userCookie: userCookie
+            userCookie: userCookie,
+            losslessAddonURL: losslessAddonURL,
+            losslessAddonToken: losslessAddonToken,
+            savedConsole: savedConsole
         )
         if let data = try? encoder.encode(snap) {
             try? data.write(to: storeURL, options: .atomic)
         }
+    }
+
+    var hasSignedInCookie: Bool {
+        userCookie.contains("SAPISID=") || userCookie.contains("__Secure-3PAPISID=")
+    }
+
+    var hasLosslessAddon: Bool {
+        !losslessAddonURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     func isFavorite(_ track: Track) -> Bool {
@@ -163,10 +190,34 @@ final class PersistenceStore {
     }
 
     func removeDownload(_ trackId: String) {
-        guard let item = downloads.first(where: { $0.id == trackId }) else { return }
-        let audioURL = Self.downloadsDirectory.appendingPathComponent(item.audioFileName)
-        try? FileManager.default.removeItem(at: audioURL)
+        if let item = downloads.first(where: { $0.id == trackId }) {
+            let url = Self.downloadsDirectory.appendingPathComponent(item.audioFileName)
+            try? FileManager.default.removeItem(at: url)
+        }
         downloads.removeAll(where: { $0.id == trackId })
         save()
+    }
+
+    func streamCacheSizeBytes() -> Int64 {
+        let fm = FileManager.default
+        let dir = Self.streamCacheDirectory
+        guard let items = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.fileSizeKey]) else {
+            return 0
+        }
+        var total: Int64 = 0
+        for url in items {
+            let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+            total += Int64(size)
+        }
+        return total
+    }
+
+    func clearStreamCache() {
+        let fm = FileManager.default
+        let dir = Self.streamCacheDirectory
+        guard let items = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) else { return }
+        for url in items {
+            try? fm.removeItem(at: url)
+        }
     }
 }

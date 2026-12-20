@@ -13,7 +13,7 @@ extension Color {
         case 6:
             (r, g, b) = ((int >> 16) & 0xFF, (int >> 8) & 0xFF, int & 0xFF)
         default:
-            (r, g, b) = (63, 200, 254)
+            (r, g, b) = (255, 59, 92)
         }
         self.init(.sRGB, red: Double(r) / 255, green: Double(g) / 255, blue: Double(b) / 255, opacity: 1)
     }
@@ -48,9 +48,9 @@ struct ArtworkPalette: Equatable, Sendable {
     var background: Color
 
     static let defaultPalette = ArtworkPalette(
-        primary: Color(hex: "#3FC8FE"),
+        primary: Color(hex: "#FF3B5C"),
         secondary: Color(hex: "#6D5EF5"),
-        background: Color(hex: "#08090D")
+        background: Color(hex: "#08080A")
     )
 
     static func from(collab: CollabPack) -> ArtworkPalette {
@@ -82,7 +82,7 @@ enum ArtworkColorExtractor {
         ctx.draw(cg, in: CGRect(x: 0, y: 0, width: width, height: height))
 
         var bestSat: CGFloat = -1
-        var primaryRGB: (CGFloat, CGFloat, CGFloat) = (0.25, 0.78, 1.0)
+        var primaryRGB: (CGFloat, CGFloat, CGFloat) = (1.0, 0.23, 0.36)
         var secondRGB: (CGFloat, CGFloat, CGFloat) = (0.42, 0.37, 0.96)
         var sumR: CGFloat = 0, sumG: CGFloat = 0, sumB: CGFloat = 0
 
@@ -104,38 +104,61 @@ enum ArtworkColorExtractor {
         return ArtworkPalette(
             primary: Color(red: Double(primaryRGB.0), green: Double(primaryRGB.1), blue: Double(primaryRGB.2)),
             secondary: Color(red: Double(secondRGB.0), green: Double(secondRGB.1), blue: Double(secondRGB.2)),
-            background: Color(red: Double((sumR / n) * 0.22), green: Double((sumG / n) * 0.22), blue: Double((sumB / n) * 0.22))
+            background: Color(red: Double((sumR / n) * 0.2), green: Double((sumG / n) * 0.2), blue: Double((sumB / n) * 0.2))
         )
     }
 }
 
 struct AmbientBackdrop: View {
     let palette: ArtworkPalette
-    var intensity: Double = 0.55
+    var intensity: Double = 0.5
 
     var body: some View {
         ZStack {
             palette.background.ignoresSafeArea()
             RadialGradient(
-                colors: [palette.primary.opacity(intensity * 0.65), .clear],
+                colors: [palette.primary.opacity(intensity * 0.6), .clear],
                 center: .topLeading,
                 startRadius: 20,
                 endRadius: 460
             )
             .ignoresSafeArea()
             RadialGradient(
-                colors: [palette.secondary.opacity(intensity * 0.55), .clear],
+                colors: [palette.secondary.opacity(intensity * 0.5), .clear],
                 center: .bottomTrailing,
                 startRadius: 20,
                 endRadius: 500
             )
             .ignoresSafeArea()
             LinearGradient(
-                colors: [.black.opacity(0.12), .black.opacity(0.48)],
+                colors: [.black.opacity(0.1), .black.opacity(0.55)],
                 startPoint: .top,
                 endPoint: .bottom
             )
             .ignoresSafeArea()
+        }
+    }
+}
+
+struct YTMusicBrandMark: View {
+    var accent: Color = Color(hex: "#FF0033")
+    var body: some View {
+        HStack(spacing: 8) {
+            ZStack {
+                Circle()
+                    .fill(accent)
+                    .frame(width: 28, height: 28)
+                Circle()
+                    .stroke(.white.opacity(0.9), lineWidth: 1.4)
+                    .frame(width: 17, height: 17)
+                Image(systemName: "play.fill")
+                    .font(.system(size: 8.5, weight: .bold))
+                    .foregroundStyle(.white)
+                    .offset(x: 1)
+            }
+            Text("Music")
+                .font(VoxtronaFont.display(23, weight: .bold))
+                .foregroundStyle(.white)
         }
     }
 }
@@ -197,20 +220,21 @@ struct FormatBadge: View {
     let text: String
     var symbol: String? = "waveform"
     var tint: Color = .white
+    var highlighted: Bool = false
 
     var body: some View {
         HStack(spacing: 4) {
             if let symbol {
                 Image(systemName: symbol)
-                    .font(.system(size: 10, weight: .bold))
+                    .font(.system(size: 9.5, weight: .bold))
             }
             Text(text)
                 .font(VoxtronaFont.body(10, weight: .bold))
-                .tracking(0.5)
+                .tracking(0.45)
         }
-        .foregroundStyle(tint.opacity(0.92))
+        .foregroundStyle(highlighted ? Color(hex: "#FFE082") : tint.opacity(0.92))
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .glassEffect(.regular, in: .capsule)
+        .glassEffect(highlighted ? .regular.tint(Color(hex: "#FFB300").opacity(0.26)) : .regular, in: .capsule)
     }
 }

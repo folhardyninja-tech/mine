@@ -8,7 +8,54 @@ struct AudioConsoleSheet: View {
         @Bindable var audio = audio
         NavigationStack {
             Form {
-                Section("10-Band Equalizer (Offline / Local DSP)") {
+                Section("Spatial Audio") {
+                    ForEach(SpatialAudioProfile.allCases) { profile in
+                        Button {
+                            audio.console.spatialProfile = profile
+                            audio.applyConsole()
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: profile.symbolName)
+                                    .font(.system(size: 16, weight: .semibold))
+                                    .foregroundStyle(audio.console.spatialProfile == profile ? audio.palette.primary : .secondary)
+                                    .frame(width: 26)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(profile.rawValue)
+                                        .font(VoxtronaFont.body(15, weight: .semibold))
+                                        .foregroundStyle(.primary)
+                                    Text(profile.subtitle)
+                                        .font(VoxtronaFont.body(12))
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if audio.console.spatialProfile == profile {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundStyle(audio.palette.primary)
+                                }
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    if audio.console.spatialProfile == .hrtf {
+                        labeledSlider("Lebar Kepala HRTF", value: $audio.console.hrtfHeadWidthMm, range: 125...190, format: "%.0f mm")
+                    }
+
+                    Toggle("Dolby OptiView Clarity", isOn: $audio.console.optiViewEnabled)
+                    Toggle("Auto-buffer streaming untuk DSP", isOn: $audio.console.autoBufferForDSP)
+
+                    HStack {
+                        Text("Status Engine")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text(audio.isUsingRealDSP ? "AVAudioEngine DSP AKTIF" : (audio.console.needsDSP ? "Menunggu buffer lagu" : "Bypass (Direct)"))
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(audio.isUsingRealDSP ? .green : .orange)
+                    }
+                }
+
+                Section("10-Band Equalizer") {
                     Toggle("Enable EQ", isOn: $audio.console.eqEnabled)
                     Picker("Preset", selection: $audio.console.preset) {
                         ForEach(EqualizerPreset.allCases) { preset in
@@ -47,11 +94,11 @@ struct AudioConsoleSheet: View {
                         }
                         .padding(.vertical, 8)
                     }
-                    labeledSlider("Headroom", value: $audio.console.headroomDb, range: -6...6, format: "%+.1f dB")
+                    labeledSlider("Manual Headroom", value: $audio.console.headroomDb, range: -6...6, format: "%+.1f dB")
                 }
 
                 Section("Space & Character") {
-                    Picker("Reverb", selection: $audio.console.reverbSpace) {
+                    Picker("Reverb Override", selection: $audio.console.reverbSpace) {
                         ForEach(ReverbSpace.allCases) { space in
                             Text(space.rawValue).tag(space)
                         }
@@ -64,14 +111,14 @@ struct AudioConsoleSheet: View {
                     labeledSlider("Pitch", value: $audio.console.pitchSemitones, range: -6...6, format: "%+.1f st")
                 }
 
-                Section("Ambient Soundscapes (Local + Remote)") {
+                Section("Ambient Soundscapes") {
                     labeledSlider("Rain", value: $audio.console.rainVolume, range: 0...1, format: "%.0f%%", scale: 100)
                     labeledSlider("Vinyl", value: $audio.console.vinylVolume, range: 0...1, format: "%.0f%%", scale: 100)
                     labeledSlider("Wind", value: $audio.console.windVolume, range: 0...1, format: "%.0f%%", scale: 100)
                 }
 
-                Section("Note") {
-                    Text("Remote HTTP/HLS streams play via AVPlayer. Full 10-band EQ, Warmth, Reverb, and Pitch DSP run automatically on downloaded and imported local files. Ambient Soundscapes work on both.")
+                Section("Catatan Teknis") {
+                    Text("Profil Spatial Audio (Dolby Atmos, Dolby Resonance, DIRAC LIVE, dts:X Ultra, Meridian, THX, Personal HRTF) diproses langsung melalui AVAudioEngine (EQ voicing + early-reflection binaural delay + ruang virtual + dynamics limiter anti-distorsi bass). Saat 'Auto-buffer streaming' aktif, lagu streaming di-cache sementara agar seluruh efek DSP berjalan penuh.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -79,7 +126,7 @@ struct AudioConsoleSheet: View {
             .onChange(of: audio.console) { _, _ in
                 audio.applyConsole()
             }
-            .navigationTitle("Audio Console")
+            .navigationTitle("Spatial & Audio Console")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
