@@ -1,0 +1,34 @@
+name: Extract Zip
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack and push
+        run: |
+          ZIP=$(find . -maxdepth 1 -name "*.zip" | head -n 1)
+          test -n "$ZIP"
+          mkdir -p _tmp
+          unzip -q "$ZIP" -d _tmp
+          FOUND=$(find _tmp -name project.yml -not -path '*/__MACOSX/*' | head -n 1)
+          test -n "$FOUND"
+          SRC=$(dirname "$FOUND")
+          rm -rf Sources Resources project.yml Info.plist
+          if [ -d "$SRC/.github/workflows" ]; then
+            for f in "$SRC/.github/workflows/"*.yml "$SRC/.github/workflows/"*.yaml; do
+              if [ -f "$f" ]; then
+                cp "$f" "./$(basename "$f").txt"
+              fi
+            done
+          fi
+          rm -rf "$SRC/.github" "$SRC/.git"
+          cp -a "$SRC"/. .
+          rm -rf _tmp __MACOSX "$ZIP"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Extract VoxtronaMusic iOS 5.2.7058" || echo "Nothing to commit"
+          git push
