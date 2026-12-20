@@ -2,7 +2,7 @@ name: VoxtronaMusic
 options:
   bundleIdPrefix: com.voxtrona
   deploymentTarget:
-    iOS: "26.0"
+    iOS: "26.1"
   createIntermediateGroups: true
 settings:
   base:
