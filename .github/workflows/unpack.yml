@@ -1,5 +1,6 @@
 name: Extract Zip
-on: workflow_dispatch
+on:
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
@@ -17,13 +18,13 @@ jobs:
           for f in *.zip; do
             [ -e "$f" ] || continue
             TS=$(git log -1 --format=%ct -- "$f")
-            echo "Ditemukan: $f (commit timestamp: $TS)"
+            echo "Ditemukan: $f ($TS)"
             if [ "${TS:-0}" -gt "$NEWEST_TS" ]; then
               NEWEST_TS=$TS
               NEWEST_ZIP="$f"
             fi
           done
-          echo "=== ZIP TERBARU YANG DIPILIH: $NEWEST_ZIP ==="
+          echo "=== ZIP TERPILIH: $NEWEST_ZIP ==="
           test -n "$NEWEST_ZIP"
           rm -rf _tmp
           mkdir -p _tmp
@@ -34,9 +35,7 @@ jobs:
           rm -rf Sources Resources project.yml Info.plist
           if [ -d "$SRC/.github/workflows" ]; then
             for wf in "$SRC/.github/workflows/"*.yml "$SRC/.github/workflows/"*.yaml; do
-              if [ -f "$wf" ]; then
-                cp "$wf" "./$(basename "$wf").txt"
-              fi
+              [ -f "$wf" ] && cp "$wf" "./$(basename "$wf").txt"
             done
           fi
           rm -rf "$SRC/.github" "$SRC/.git"
@@ -45,10 +44,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          echo "=== RINGKASAN FILE YANG BERUBAH ==="
           git diff --cached --stat
           if git diff --cached --quiet; then
-            echo "PERINGATAN: Tidak ada perubahan file."
+            echo "Tidak ada perubahan file."
           else
             git commit -m "Extract revised zip: $NEWEST_ZIP"
             git push
