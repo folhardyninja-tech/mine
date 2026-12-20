@@ -12,14 +12,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Inspect and select Xcode 26
+      - name: Inspect and select latest Xcode 26
         run: |
-          ls -d /Applications/Xcode*.app
-          XCODE_APP=$(ls -d /Applications/Xcode_26*.app /Applications/Xcode.app 2>/dev/null | head -n 1)
+          ls -d /Applications/Xcode*.app || true
+          XCODE_APP=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -z "$XCODE_APP" ]; then
+            XCODE_APP="/Applications/Xcode.app"
+          fi
           echo "Selected Xcode: $XCODE_APP"
           sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          sudo xcodebuild -runFirstLaunch
           xcodebuild -version
-          xcrun --sdk iphoneos --show-sdk-version
+          xcodebuild -showsdks
 
       - name: Install XcodeGen
         run: |
@@ -28,6 +32,15 @@ jobs:
 
       - name: Generate Xcode project
         run: xcodegen generate --spec project.yml
+
+      - name: Ensure iOS platform is installed
+        run: |
+          DEST=$(xcodebuild -showdestinations -project VoxtronaMusic.xcodeproj -scheme VoxtronaMusic 2>&1 || true)
+          echo "$DEST"
+          if echo "$DEST" | grep -q "Any iOS Device.*not installed"; then
+            echo "iOS platform belum terpasang untuk Xcode ini. Mengunduh..."
+            xcodebuild -downloadPlatform iOS
+          fi
 
       - name: Build unsigned Release app
         run: |
