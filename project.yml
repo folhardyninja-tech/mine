@@ -1,0 +1,48 @@
+name: VoxtronaMusic
+options:
+  bundleIdPrefix: com.voxtrona
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.10"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    IPHONEOS_DEPLOYMENT_TARGET: "26.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ENABLE_USER_SCRIPT_SANDBOXING: "NO"
+    MARKETING_VERSION: "5.2.7058"
+    CURRENT_PROJECT_VERSION: "7058"
+    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: "YES"
+    ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "IconClassic IconClear IconCyan IconEmber IconMidnight IconSilver IconViolet"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+targets:
+  VoxtronaMusic:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+        type: group
+      - path: Resources/Assets.xcassets
+      - path: Resources/Fonts
+        buildPhase: resources
+      - path: Resources/Animations
+        buildPhase: resources
+      - path: Resources/nsigsolver
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.voxtrona.music.ios
+        PRODUCT_NAME: VoxtronaMusic
+        INFOPLIST_FILE: Info.plist
+        GENERATE_INFOPLIST_FILE: "NO"
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: "NO"
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+    scheme:
+      testTargets: []
