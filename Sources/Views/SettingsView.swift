@@ -79,7 +79,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Lossless Addon Server (FLAC / ALAC)")
                 } footer: {
-                    Text("Mendukung endpoint JSON GET /stream?title=...&artist=...&videoId=... yang mengembalikan {"url": "...flac", "codec": "FLAC", "bitDepth": 24, "sampleRate": 96000}. Mendukung server lokal HTTP maupun HTTPS.")
+                    Text("Mendukung endpoint JSON GET /stream?title=...&artist=...&videoId=... yang mengembalikan {\"url\": \"...flac\", \"codec\": \"FLAC\", \"bitDepth\": 24, \"sampleRate\": 96000}. Mendukung server lokal HTTP maupun HTTPS.")
                 }
 
                 // 3. Spatial Audio (mirroring Android choices directly in Settings!)
