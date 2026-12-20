@@ -31,7 +31,6 @@ jobs:
           FOUND=$(find _tmp -name project.yml -not -path '*/__MACOSX/*' | head -n 1)
           test -n "$FOUND"
           SRC=$(dirname "$FOUND")
-          echo "Root proyek di dalam zip: $SRC"
           rm -rf Sources Resources project.yml Info.plist
           if [ -d "$SRC/.github/workflows" ]; then
             for wf in "$SRC/.github/workflows/"*.yml "$SRC/.github/workflows/"*.yaml; do
